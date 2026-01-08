@@ -1,0 +1,206 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MembershipRole {
+  OWNER
+  ADMIN
+  STAFF
+  SUPPORT
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAUSED
+  CANCELED
+}
+
+enum OrderStatus {
+  DRAFT
+  PAID
+  FULFILLED
+  CANCELLED
+}
+
+enum AiMessageRole {
+  USER
+  MODEL
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  imageUrl  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships Membership[]
+  apiKeys     ApiKey[]
+  aiChats     AiChat[]
+  auditLogs   AuditLog[]
+}
+
+model Org {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships  Membership[]
+  products     Product[]
+  nfcCards      NfcCard[]
+  profiles      Profile[]
+  orders        Order[]
+  subscriptions Subscription[]
+}
+
+model Membership {
+  id        String         @id @default(cuid())
+  role      MembershipRole @default(STAFF)
+  createdAt DateTime       @default(now())
+
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  org   Org @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  orgId String
+
+  @@unique([userId, orgId])
+}
+
+model Product {
+  id        String   @id @default(cuid())
+  name      String
+  sku       String
+  type      String
+  priceCents Int
+  currency  String   @default("EUR")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  org   Org @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  orgId String
+
+  orderItems OrderItem[]
+  @@unique([orgId, sku])
+}
+
+model Order {
+  id        String      @id @default(cuid())
+  status    OrderStatus @default(DRAFT)
+  currency  String      @default("EUR")
+  totalCents Int        @default(0)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  org   Org @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  orgId String
+
+  items OrderItem[]
+}
+
+model OrderItem {
+  id         String   @id @default(cuid())
+  qty        Int      @default(1)
+  unitCents  Int
+  createdAt  DateTime @default(now())
+
+  order   Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId String
+
+  product   Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  productId String
+}
+
+model NfcCard {
+  id        String   @id @default(cuid())
+  name      String
+  material  String
+  layout    String
+  config    Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org   Org @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  orgId String
+}
+
+model Profile {
+  id        String   @id @default(cuid())
+  slug      String
+  template  String
+  data      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org   Org @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  orgId String
+
+  @@unique([orgId, slug])
+}
+
+model AiChat {
+  id        String   @id @default(cuid())
+  modelId   String
+  title     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  messages AiMessage[]
+}
+
+model AiMessage {
+  id        String        @id @default(cuid())
+  role      AiMessageRole
+  content   String
+  tokens    Int? 
+  createdAt DateTime @default(now())
+
+  chat   AiChat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  chatId String
+}
+
+model ApiKey {
+  id        String   @id @default(cuid())
+  name      String
+  keyHash   String
+  createdAt DateTime @default(now())
+  lastUsedAt DateTime?
+
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+}
+
+model Subscription {
+  id        String              @id @default(cuid())
+  status    SubscriptionStatus  @default(TRIAL)
+  plan      String
+  priceCents Int
+  currency  String @default("EUR")
+  startedAt DateTime @default(now())
+  endsAt    DateTime?
+
+  org   Org @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  orgId String
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  action    String
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+}
